@@ -10,7 +10,7 @@
     "directory": "packages/scene"
   },
   "dependencies": {
-    "@lonyi/lloom-core": "^0.13.0"
+    "@lonyi/lloom-core": "0.13.0"
   },
   "exports": {
     ".": {

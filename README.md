@@ -17,7 +17,7 @@ lloom-lang/
 └── test/
 ```
 
-仓库中的包可以分别发布和安装。`core` 只依赖 `extension-api`，`scene` 只依赖 `core`。包之间使用已发布的 semver 范围，独立发布后的消费者不需要总工作区。在本仓库中运行 `pnpm install` 时，pnpm 会将满足版本范围的本地包链接到一起。
+仓库中的包可以分别发布和安装。`core` 只依赖 `extension-api`，`scene` 只依赖 `core`。包之间固定经过验证的精确版本。在本仓库运行 `pnpm install` 时，同版本的本地包会链接到一起。
 
 ## 开发
 
@@ -34,5 +34,7 @@ pnpm run typecheck
 - [`@lonyi/lloom-extension-api`](packages/extension-api/README.md) 定义导入解析和宿主验证回调。
 - [`@lonyi/lloom-core`](packages/core/README.md) 解析、检查、查询并写回 lloom 文档。
 - [`@lonyi/lloom-scene`](packages/scene/README.md) 将 Core 文档编译为平台无关的场景快照。
+
+`extension-api` 保持独立，宿主和扩展可以共享同一份导入解析与验证类型契约。
 
 渲染器、编辑器和应用层属于其他 lloom 仓库。它们通过这些包的公开 API 接入语言实现。
