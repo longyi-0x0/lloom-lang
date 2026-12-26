@@ -17,7 +17,7 @@ lloom-lang/
 └── test/
 ```
 
-仓库中的包可以分别发布和安装。`core` 只依赖 `extension-api`，`scene` 只依赖 `core`。依赖使用已发布的 semver 范围，因此单独克隆一个包时不需要父仓库的文件或脚本。在整个工作区中运行 `pnpm install` 时，pnpm 会将满足版本范围的本地包链接到一起。
+仓库中的包可以分别发布和安装。`core` 只依赖 `extension-api`，`scene` 只依赖 `core`。包之间使用已发布的 semver 范围，独立发布后的消费者不需要总工作区。在本仓库中运行 `pnpm install` 时，pnpm 会将满足版本范围的本地包链接到一起。
 
 ## 开发
 
