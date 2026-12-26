@@ -1,6 +1,6 @@
 {
   "name": "@lonyi/lloom-core",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Parse, inspect and edit lloom designs",
   "license": "MIT",
   "type": "module",
@@ -10,7 +10,7 @@
     "directory": "packages/core"
   },
   "dependencies": {
-    "@lonyi/lloom-extension-api": "0.3.1"
+    "@lonyi/lloom-extension-api": "0.3.2"
   },
   "exports": {
     ".": {
