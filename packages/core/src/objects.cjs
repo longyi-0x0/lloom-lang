@@ -25,6 +25,7 @@ function locate(doc, target) {
 
 function bounds(e) {
   if (!e.coords?.length) return;
+  if (e.type === "group") return geometryBounds(e);
   const [x, y, w, h] = e.coords;
   if (e.type === "circle") return [x - w, y - w, 2 * w, 2 * w];
   if (e.type === "text" && e.coords.length === 2) return [x, y, 0, 0]; // baseline anchor only

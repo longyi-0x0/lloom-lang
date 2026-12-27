@@ -57,6 +57,7 @@ export function createSceneIndex(scene: Scene) {
     findById: (id: string) => entries.get(id)?.node,
     getSource: (id: string) => entries.get(id)?.node.source,
     getWorldTransform: (id: string) => entries.get(id)?.world,
+    getParentTransform: (id: string) => entries.get(id)?.parent,
     getWorldBounds: (id: string) => entries.get(id)?.bounds,
     getVisibleBounds(id: string) {
       const entry = entries.get(id);

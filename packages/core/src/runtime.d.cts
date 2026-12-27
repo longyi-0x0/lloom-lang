@@ -35,7 +35,7 @@ export function inspect(document: Document, target: string): Omit<ObjectDescript
   definitionReferences: number; sites: string[]; states?: Region["states"] | string[];
   events?: Region["events"];
   props?: Region["props"]; minSize?: Region["minSize"]; maxSize?: Region["maxSize"]; attrs?: Element["attrs"]; content?: Value; bounds?: Rectangle;
-  slots?: Record<string, string | null>; fills?: Record<string, string | { elements: number }>; slot?: true;
+  slots?: Record<string, string | null | { elements: number }>; fills?: Record<string, string | null | { elements: number }>; slot?: true;
   definition?: string; sharedBy?: number;
 };
 export function read(document: Document, options: { target: string; offset?: number }): {
