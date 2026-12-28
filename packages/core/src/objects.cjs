@@ -159,7 +159,7 @@ function read(doc, { target, offset = 0 }) {
   return { target, source: source.slice(offset, end), nextOffset: end < source.length ? end : null };
 }
 
-function outline(doc, { target, depth = 1 }) {
+function outline(doc, { target, depth = 0 }) {
   const rows = [];
   const expanded = new Map();
   function visit(r, remaining, via) {

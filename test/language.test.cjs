@@ -111,6 +111,7 @@ test("group children use escaped paths and canvas coordinates for queries and lo
   }`;
   const doc = readDocument(source);
   const target = "Card.Main.a%2Eb.Box.@0";
+  assert.deepEqual(outline(doc, {}).map(row => row.target), ["Card"]);
   assert.ok(outline(doc, { depth: 2 }).some(row => row.target === target));
   assert.equal(query(doc, { name: "山林笔记", area: [65,20,10,10] })[0].target, target);
   assert.equal(query(doc, { name: "山林笔记", area: [5,5,10,10] }).length, 0);
