@@ -103,3 +103,27 @@ test("event conditions and examples use the same public parser", async () => {
   assert.deepEqual(readDocument(writeDocument(document)).events, document.events);
   assert.equal(typeof (await revision(source)), "string");
 });
+
+test("group children use escaped paths and canvas coordinates for queries and local coordinates for patches", async () => {
+  const { query, outline, proposePatch } = require("@lonyi/lloom-core");
+  const source = `region Card (200,120) {
+    layer Main { group @"a.b" (50,10) { group Box (8,3) { text (10,10) "山林笔记" } } }
+  }`;
+  const doc = readDocument(source);
+  const target = "Card.Main.a%2Eb.Box.@0";
+  assert.ok(outline(doc, { depth: 2 }).some(row => row.target === target));
+  assert.equal(query(doc, { name: "山林笔记", area: [65,20,10,10] })[0].target, target);
+  assert.equal(query(doc, { name: "山林笔记", area: [5,5,10,10] }).length, 0);
+  const { after } = await proposePatch({ source, baseRevision: await revision(source),
+    operations: [{ op: "update", target, dx: 1 }] });
+  assert.deepEqual(inspect(readDocument(after), target).coords, [11, 10]);
+});
+
+test("slot defaults and explicit fills count as separate references at inspectable owners", () => {
+  const { referenceMap } = require("@lonyi/lloom-core");
+  const doc = readDocument(readExample("11-slots.lloom"));
+  const sites = referenceMap(doc).references.filter(site => site.to === "Action");
+  assert.deepEqual(sites.map(site => site.kind).sort(), ["fill", "slot-default"]);
+  assert.equal(inspect(doc, "Action").definitionReferences, 2);
+  for (const site of sites) assert.equal(inspect(doc, site.target).target, site.target);
+});

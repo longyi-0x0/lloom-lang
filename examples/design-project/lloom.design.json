@@ -1,0 +1,36 @@
+{
+  "name": "山野行迹",
+  "platforms": {
+    "桌面端": {
+      "surface": "desktop",
+      "flows": [
+        {
+          "from": { "page": "发现路线" },
+          "to": { "page": "路线详情" },
+          "event": "explore",
+          "label": "探索路线"
+        },
+        {
+          "from": { "page": "路线详情" },
+          "to": { "page": "发现路线" },
+          "label": "返回发现"
+        }
+      ]
+    },
+    "移动端": {
+      "surface": "mobile"
+    },
+    "车载端": {
+      "surfaces": {
+        "中控大屏": {
+          "width": 1920,
+          "height": 720,
+          "safeArea": {
+            "left": 96,
+            "bottom": 80
+          }
+        }
+      }
+    }
+  }
+}

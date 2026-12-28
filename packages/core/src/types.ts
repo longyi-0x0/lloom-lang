@@ -119,6 +119,8 @@ export interface ObjectDescription {
 }
 
 export interface Reference {
+  /** For a slot value, target is the owning declaration and coords is empty. */
+  kind?: "slot-default" | "fill";
   from: string;
   to: string;
   layer: string;

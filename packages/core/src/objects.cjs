@@ -1,26 +1,44 @@
 const { resolveSlot, isInstance, walkElements, writeElement, writeRegion } = require("./document.cjs");
 const { resolveStateLayers } = require("./state.cjs");
 
-const { part, elementPart, address, findNamedElement } = require("./paths.cjs");
+const { part, elementPart, address } = require("./paths.cjs");
 const { exceeds, layoutInstance, layoutRegion, sizeWarnings } = require("./coordinates.cjs");
 
 function locate(doc, target) {
   const parts = target.split(".");
   if (parts.some((p) => !p)) throw new Error("请使用定义路径 Region.Layer.Element");
-  if (parts[2]?.startsWith("@") && (parts.length !== 3 || !/^@(0|[1-9]\d*)$/.test(parts[2])))
-    throw new Error("匿名元素需要从零开始的下标");
-  const [rid, lid, ...ids] = parts.map(decodeURIComponent);
-  const r = doc.regions.find((item) => item.id === rid);
-  const l = r?.layers.find((item) => item.id === lid);
-  const named = parts[2]?.startsWith("@") ? undefined : findNamedElement(l, ids);
-  const e = parts[2]?.startsWith("@") ? l?.elements[Number(ids[0].slice(1))] : named?.element;
-  if (e?.id && parts[2]?.startsWith("@")) throw new Error("命名元素请使用 " + address(r, l, e));
-  if (!r || (lid && !l) || (ids.length && !e)) throw new Error("未知对象 " + target);
-  const node = e || l || r;
-  const list = named?.list ?? (e ? l.elements : l ? r.layers : doc.regions);
-  const index = list.indexOf(node);
-  const path = ids.length > 1 ? [rid, lid, ...ids].map(part).join(".") : address(r, l, e, index);
-  return { r, l, e, node, list, index, path };
+  const [rid, lid] = parts.map(decodeURIComponent);
+  const r = doc.regions.find(item => item.id === rid);
+  const l = r?.layers.find(item => item.id === lid);
+  if (!r || (lid && !l)) throw new Error("未知对象 " + target);
+  let node = l ?? r, list = l ? r.layers : doc.regions;
+  let path = address(r, l);
+  for (const segment of parts.slice(2)) {
+    list = node.elements;
+    if (!list) throw new Error("未知对象 " + target);
+    if (segment.startsWith("@")) {
+      if (!/^@(0|[1-9]\d*)$/.test(segment)) throw new Error("匿名元素需要从零开始的下标");
+      node = list[Number(segment.slice(1))];
+      if (node?.id) throw new Error("命名元素请使用 " + path + "." + part(node.id));
+    } else {
+      const id = decodeURIComponent(segment);
+      node = list.find(item => item.id === id);
+    }
+    if (!node) throw new Error("未知对象 " + target);
+    path += "." + elementPart(node, list.indexOf(node));
+  }
+  return { r, l, e: parts.length > 2 ? node : undefined, node, list, index: list.indexOf(node), path };
+}
+
+// Only groups share their parent's editable definition. Instances and fills
+// have separate ownership and must not produce writable child paths here.
+function* declarations(elements, parent, x = 0, y = 0) {
+  for (const [index, element] of elements.entries()) {
+    const path = parent + "." + elementPart(element, index);
+    yield { element, index, path, x, y };
+    if (element.elements)
+      yield* declarations(element.elements, path, x + element.coords[0], y + element.coords[1]);
+  }
 }
 
 function bounds(e) {
@@ -60,14 +78,32 @@ function referenceMap(doc) {
   }));
   const references = [];
   for (const r of doc.regions) {
+    // Slot values have no placement of their own. Link to the declaration
+    // containing the value, so every site returned by inspect can be opened.
+    function fills(values, target, layer, prefix, kind) {
+      for (const [name, fill] of Object.entries(values ?? {})) {
+        if (!fill) continue;
+        const slot = prefix + name;
+        const items = fill.elements ? walkElements(fill.elements) : [fill];
+        for (const item of items) {
+          if (!isInstance(item)) continue;
+          references.push({ from: r.id, to: item.type, layer, instance: slot, kind,
+            coords: [], state: item.attrs?.state, target });
+          fills(item.fills, target, layer, slot + ".", "fill");
+        }
+      }
+    }
+    fills(r.slots, address(r), "", "", "slot-default");
     for (const l of r.layers) {
-      l.elements.forEach((e, i) => {
-        if (!isInstance(e)) return;
+      for (const { element: e, index, path } of declarations(l.elements, address(r, l))) {
+        if (!isInstance(e)) continue;
+        const instance = e.id ?? "@" + index;
         references.push({
-          from: r.id, to: e.type, layer: l.id, instance: e.id ?? "@" + i,
-          coords: e.coords, state: e.attrs.state, target: address(r, l, e, i),
+          from: r.id, to: e.type, layer: l.id, instance,
+          coords: e.coords, state: e.attrs.state, target: path,
         });
-      });
+        fills(e.fills, path, l.id, instance + ".", "fill");
+      }
     }
   }
   return { definitions, references };
@@ -133,12 +169,11 @@ function outline(doc, { target, depth = 1 }) {
     if (!remaining) return;
     for (const l of r.layers) {
       rows.push(describe(r, l));
-      l.elements.forEach((e, i) => {
-        if (!isInstance(e) && !e.id && remaining < 2) return;
-        const brief = describe(r, l, e, i);
-        rows.push(brief);
-        if (remaining > 1 && isInstance(e)) visit(locate(doc, part(e.type)).r, remaining - 1, brief.target);
-      });
+      for (const { element: e, index, path } of declarations(l.elements, address(r, l))) {
+        if (!isInstance(e) && !e.id && remaining < 2) continue;
+        rows.push(describe(r, l, e, index, path));
+        if (remaining > 1 && isInstance(e)) visit(locate(doc, part(e.type)).r, remaining - 1, path);
+      }
     }
   }
   if (target) visit(locate(doc, target).r, depth);
@@ -151,23 +186,26 @@ function query(doc, { target, type, name, area, state }) {
   const restrict = target && locate(doc, target);
   for (const r of restrict ? [restrict.r] : doc.regions) {
     if (state && !restrict && !r.states.some(s => s.id === state)) continue;
-    const layers = resolveStateLayers(r, state) ?? r.layers;
+    const layers = resolveStateLayers(r, state) ?? r.layers.filter(l => !l.portal);
     for (const l of layers) {
       if (restrict?.l && l !== restrict.l) continue;
-      const elements = restrict?.e ? [restrict.e] : l.elements;
-      elements.forEach((e, i) => {
-        if (type && e.type !== type) return;
-        if (name && ![e.id, e.type, e.content, l.name].some((s) => typeof s === "string" && s.includes(name)))
-          return;
-        if (area && (!bounds(e) || !intersects(bounds(e), area))) return;
-        rows.push(describe(r, l, e, i, restrict?.e ? restrict.path : undefined));
-      });
+      for (const { element: e, index, path, x, y } of declarations(l.elements, address(r, l))) {
+        if (restrict?.e && path !== restrict.path && !path.startsWith(restrict.path + ".")) continue;
+        if (type && e.type !== type) continue;
+        if (name && ![e.id, e.type, e.content, e.attrs?.content, l.name].some(s => typeof s === "string" && s.includes(name)))
+          continue;
+        if (area) {
+          const box = bounds(e);
+          if (!box || !intersects([box[0] + x + (l.portal?.[0] ?? 0), box[1] + y + (l.portal?.[1] ?? 0), box[2], box[3]], area)) continue;
+        }
+        rows.push(describe(r, l, e, index, path));
+      }
     }
   }
   return rows;
 }
 
-function check(doc, target, { width, height } = {}) {
+function check(doc, target, { width, height, state } = {}) {
   const problems = [];
   const byId = new Map(doc.regions.map((r) => [r.id, r]));
   const used = new Set();
@@ -180,7 +218,9 @@ function check(doc, target, { width, height } = {}) {
         if (isInstance(item)) mark(byId.get(item.type));
   }
   mark(doc.regions[0]);
-  const scoped = target || width !== undefined || height !== undefined;
+  for (const region of doc.regions)
+    if (region.annotations?.some(note => ["page", "entry", "gallery"].includes(note.name))) mark(region);
+  const scoped = target || width !== undefined || height !== undefined || state !== undefined;
   function checkFrame(r, path, layers, fills) {
     for (const warning of sizeWarnings(r)) problems.push({ target: path, warning });
     for (const layer of layers) {
@@ -215,14 +255,20 @@ function check(doc, target, { width, height } = {}) {
     const layers = resolveStateLayers(instance, item.attrs.state) ?? instance.layers.filter(l => !l.portal);
     checkFrame(instance, site, layers, item.fills);
   }
-  const roots = scoped ? [locate(doc, target || part(doc.id)).r] : doc.regions;
+  const selection = scoped && locate(doc, target || part(doc.id));
+  const roots = selection ? [selection.r] : doc.regions;
   for (const r of roots) {
     const path = part(r.id);
     for (const name of Object.keys(r.slots ?? {}))
       if (byId.has(name)) problems.push({ target: path, warning: "插槽遮蔽同名 Region " + name });
     if (!used.has(r)) problems.push({ target: path, warning: "入口未引用" });
     const frame = layoutRegion(r, width ?? r.width, height ?? r.height, path);
-    checkFrame(frame, path, resolveStateLayers(frame) ?? frame.layers);
+    const layers = resolveStateLayers(frame, state) ?? frame.layers.filter(layer => !layer.portal);
+    if (selection?.l && !layers.some(layer => layer.id === selection.l.id)) {
+      if (state !== undefined) problems.push({ target, warning: "目标在指定状态中不可见" });
+      else layers.push(frame.layers.find(layer => layer.id === selection.l.id));
+    }
+    checkFrame(frame, path, layers);
   }
   return problems;
 }

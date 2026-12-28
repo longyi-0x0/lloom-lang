@@ -45,7 +45,7 @@ export function outline(document: Document, options: { target?: string; depth?: 
 export function query(document: Document, options: {
   target?: string; type?: string; name?: string; area?: Rectangle; state?: string;
 }): ObjectDescription[];
-export function check(document: Document, target?: string, size?: { width?: number; height?: number }): { target: string; warning: string; box?: Rectangle }[];
+export function check(document: Document, target?: string, size?: { width?: number; height?: number; state?: string }): { target: string; warning: string; box?: Rectangle }[];
 export function resolveStateId(region: Region, stateId?: string): string | undefined;
 export function resolveStateLayers(region: Region, stateId?: string): Layer[] | null;
 export function resolveEvents(region: Region, stateId?: string): ResolvedEvent[];

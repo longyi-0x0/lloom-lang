@@ -17,28 +17,39 @@ function textLines(width: number, height: number, attrs: Attributes) {
   const size = Number.isFinite(requestedSize) && requestedSize > 0 ? requestedSize : 16;
   const step = Number(lineHeight ?? size * 1.25);
   const lines = [];
+  const advance = (ch: string) => /[^\u0000-\u00ff]/u.test(ch) ? size : size * 0.6;
   for (const paragraph of String(content).split("\n")) {
     if (wrap !== "true") { lines.push(paragraph); continue; }
     let line = "";
     let measured = 0;
     for (const ch of paragraph) {
-      const advance = /[^\u0000-\u00ff]/u.test(ch) ? size : size * 0.6;
-      if (line && measured + advance > width) {
+      const glyphWidth = advance(ch);
+      if (line && measured + glyphWidth > width) {
         lines.push(line.trimEnd());
         line = "";
         measured = 0;
       }
       if (!line && /\s/u.test(ch)) continue;
       line += ch;
-      measured += advance;
+      measured += glyphWidth;
     }
     lines.push(line);
   }
+  const capacity = Math.max(0, Math.floor(height / step));
+  const overflow = lines.length > capacity || lines.some(line => {
+    let measured = 0;
+    for (const ch of line) {
+      measured += advance(ch);
+      if (measured > width) return true;
+    }
+    return false;
+  });
   const align = style.align;
   const anchor = align === "end" ? width : align === "center" || align === "middle" ? width / 2 : 0;
   return {
     style,
-    lines: lines.slice(0, Math.max(0, Math.floor(height / step))).map((text, i) =>
+    overflow,
+    lines: lines.slice(0, capacity).map((text, i) =>
       ({ text, x: anchor, y: i * step + size })),
   };
 }

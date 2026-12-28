@@ -217,6 +217,7 @@ function apply(doc, op, options, hasNext, touched) {
 }
 
 async function revision(source) {
+  if (!globalThis.crypto?.subtle) throw new Error("当前环境无法计算文件版本。请通过 localhost 或 HTTPS 打开编辑器。");
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
   return Array.from(new Uint8Array(hash, 0, 12), (n) => n.toString(16).padStart(2, "0")).join("");
 }
