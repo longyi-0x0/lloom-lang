@@ -165,6 +165,8 @@ export interface DocumentOptions {
   resolveRegionSize?: RegionSizeResolver;
   /** When provided, report and skip declarations whose size could not be resolved. */
   onRegionSizeError?: (error: Error, moduleId: string) => void;
+  /** Reports the file and original declaration ID for each linked Region ID. */
+  onRegionLinked?: (id: string, moduleId: string, sourceId: string) => void;
   inspectTokens?: (name: string, variants: ReadonlyMap<string, TokenValue>) => void;
   conditions?: Record<string, string>;
   id?: string;

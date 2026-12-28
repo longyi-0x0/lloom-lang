@@ -616,7 +616,7 @@ function link(source, ranges, options) {
       }
     }
   }
-  for (const module of modules.values()) {
+  for (const [moduleId, module] of modules) {
     if (options.inspectTokens) inspectTokens(module);
     verifyTokens(Object.fromEntries(module.tokens), module);
     for (const region of module.regions) {
@@ -649,7 +649,9 @@ function link(source, ranges, options) {
         if (layer.portal) coordinates(layer.portal, Object.keys(layer.portal), module, 2, layer);
         elements(layer.elements, module, region.slots);
       }
+      const sourceId = region.id;
       region.id = regionIds.get(region);
+      options.onRegionLinked?.(region.id, moduleId, sourceId);
       initializeLayout(region);
     }
   }
